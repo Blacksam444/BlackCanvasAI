@@ -19,6 +19,7 @@ from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from gallery_publish import ROUTE as GALLERY_PUBLISH_ROUTE, gallery_publish_router
 from pathlib import Path
 from pydantic import BaseModel
 from PIL import Image, ImageOps
@@ -56,6 +57,8 @@ initialize()
 GALLERY_PREVIEW_DIR = DATA_DIR / "gallery-previews"
 GALLERY_PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
 app = FastAPI(title="Black Canvas AI")
+if PUBLIC_GALLERY_ONLY:
+    app.include_router(gallery_publish_router(UPLOAD_DIR, connect))
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
@@ -75,6 +78,7 @@ async def protect_public_gallery(request: Request, call_next):
             or path.startswith("/api/inquiry-artwork/")
             or (path == "/api/inquiries" and request.method == "POST")
             or (path == "/api/gallery-release-package" and request.method == "POST")
+            or (path == GALLERY_PUBLISH_ROUTE and request.method == "POST")
             or (path == "/api/gallery-release-settings" and request.method == "PUT")
         )
         if not public_route:

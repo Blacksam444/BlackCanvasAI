@@ -7,3 +7,4 @@ google-auth-oauthlib==1.2.2
 pyspellchecker==0.8.3
 Pillow==11.3.0
 reportlab==4.4.3
+httpx==0.28.1
