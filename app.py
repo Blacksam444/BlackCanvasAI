@@ -86,7 +86,7 @@ async def protect_public_gallery(request: Request, call_next):
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     if path.startswith("/digital/"):
         response.headers["Cache-Control"] = "private, no-store"
-        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Referrer-Policy"] = "same-origin" if path == "/digital/manage" else "no-referrer"
     return response
 
 
