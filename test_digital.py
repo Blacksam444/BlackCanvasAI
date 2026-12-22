@@ -42,6 +42,7 @@ class Checkout(unittest.TestCase):
                             currency="usd",amount_total=999,status="complete")
         def remote(key,fields=None):
             if fields:
+                self.assertEqual(fields["allowed_payment_method_types[0]"], "card")
                 self.session["client_reference_id"] = key
             return self.session
         mock = patch.object(digital,"stripe",remote)

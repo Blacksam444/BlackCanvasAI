@@ -180,7 +180,7 @@ def store_router(data, uploads, connect):
                 db.execute("""INSERT INTO orders(id,art,title,file,hash,cents,browser,created)
                     VALUES(?,?,?,?,?,?,?,?)""", (oid,art,work[0],work[1],offer["hash"],expected,who,now))
         session = stripe(oid, {
-            "mode":"payment", "payment_method_types[0]":"card", "client_reference_id":oid,
+            "mode":"payment", "allowed_payment_method_types[0]":"card", "client_reference_id":oid,
             "line_items[0][quantity]":"1", "line_items[0][price_data][currency]":"usd",
             "line_items[0][price_data][unit_amount]":str(expected),
             "line_items[0][price_data][product_data][name]":"Digital edition - "+work[0][:180],
