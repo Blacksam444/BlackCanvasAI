@@ -21,7 +21,11 @@ class GalleryPublishTests(unittest.TestCase):
         directory = Path(self.enterContext(TemporaryDirectory()))
         self.db_path = directory / "gallery.db"
         self.uploads = directory / "uploads"
-        with patch.multiple(storage, DATA_DIR=directory, DB_PATH=self.db_path, UPLOAD_DIR=self.uploads):
+        # Close the initialization connection before Windows removes the temporary folder.
+        with closing(self.connect()) as init_db, patch.multiple(
+            storage, DATA_DIR=directory, DB_PATH=self.db_path, UPLOAD_DIR=self.uploads,
+            connect=lambda: init_db,
+        ):
             storage.initialize()
         self.prior = self.image("red")
         (self.uploads / "original.png").write_bytes(self.prior)

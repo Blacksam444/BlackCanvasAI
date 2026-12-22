@@ -12,6 +12,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import httpx
+from PIL import Image
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.security import HTTPBasic
@@ -54,6 +55,41 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+PRINTS = ((8, 10), (11, 14), (12, 16), (16, 20), (18, 24), (24, 36))
+
+
+def image_size(path):
+    # Only inspect the header. PNG getexif() can decode the whole image.
+    with Image.open(path, formats=("JPEG", "PNG", "WEBP")) as image:
+        exif = Image.Exif()
+        if image.info.get("exif"):
+            exif.load(image.info["exif"])
+        return image.size[::-1] if exif.get(274) in (5, 6, 7, 8) else image.size
+
+
+def print_guide(width, height):
+    def inches(ppi):
+        # Round down so the displayed maximum never promises more than the file provides.
+        return " × ".join(f"{(n * 100 // ppi) / 100:.2f}" for n in (width, height))
+
+    rows = []
+    for a, b in PRINTS:
+        if width > height:
+            a, b = b, a
+        ppi = min(width // a, height // b)
+        label = "Preferred" if ppi >= 360 else "Meets 300" if ppi >= 300 else "Below 300"
+        fit = "Exact fit" if width * b == height * a else "Crop or border"
+        rows.append(f"<tr><td>{a} × {b}</td><td>{ppi}</td><td>{label}</td><td>{fit}</td></tr>")
+    return f"""<div class="guide">
+        <b>{width:,} × {height:,} px</b>
+        <span>360 PPI · {inches(360)} in</span><span>300 PPI · {inches(300)} in</span>
+        <details><summary>Compare standard prints</summary>
+        <table><thead><tr><th>Inches</th><th>PPI</th><th>Resolution</th><th>Fit</th></tr></thead>
+        <tbody>{''.join(rows)}</tbody></table>
+        <small>PPI assumes an edge-to-edge print. For a different shape, use a border to keep the entire image.</small>
+        </details></div>"""
+
+
 def store_router(data, uploads, connect):
     router = APIRouter(prefix="/digital")
 
@@ -73,11 +109,14 @@ def store_router(data, uploads, connect):
           payment TEXT UNIQUE, downloaded INTEGER);
         """)
 
-    def original(name):
+    def file_path(name):
         path = (uploads / name).resolve()
         require(path.parent == uploads.resolve() and path.is_file()
                 and path.suffix.lower() in (".jpg",".jpeg",".png",".webp"), 404)
-        return path.read_bytes()
+        return path
+
+    def original(name):
+        return file_path(name).read_bytes()
 
     def owner(creds=Depends(HTTPBasic())):
         require(creds.username == "owner" and secrets.compare_digest(
@@ -98,7 +137,7 @@ def store_router(data, uploads, connect):
     @router.get("/manage", dependencies=[Depends(owner)])
     def manage(request: Request):
         with closing(connect()) as db:
-            works = db.execute(f"SELECT id,title FROM artworks WHERE {VISIBLE} ORDER BY title").fetchall()
+            works = db.execute(f"SELECT id,title,filename FROM artworks WHERE {VISIBLE} ORDER BY title").fetchall()
         with shop() as db:
             prices = dict(db.execute("SELECT art,cents FROM offers").fetchall())
             orders = db.execute("""SELECT *,datetime(created,'unixepoch') AS date
@@ -109,16 +148,31 @@ def store_router(data, uploads, connect):
         h1,h2{font:normal 2em Georgia}form{display:flex;gap:10px;align-items:center;flex-wrap:wrap;
         border-top:1px solid #ccc;padding:12px 0}strong{flex:1;min-width:150px}
         button,input{font:inherit;padding:8px;border:1px solid #888;border-radius:5px}
-        button{background:#211e20;color:white;cursor:pointer}input{width:95px}</style>
+        button{background:#211e20;color:white;cursor:pointer}input{width:95px}
+        .guide{flex:1 0 100%;font-size:14px;line-height:1.8;color:#403b36}
+        .guide span,.guide b{display:inline-block;margin-right:18px}
+        .guide span:first-of-type{color:#205d45;font-weight:600}
+        summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+        table{width:100%;text-align:left;border-collapse:collapse;font-size:clamp(12px,3vw,14px)}
+        th,td{padding:4px;border-bottom:1px solid #ddd5c7}
+        .warn{color:#943e20;flex-basis:100%}form{scroll-margin:12px}
+        </style>
         <p>CELESTIAL HUE / OWNER ONLY / TEST MODE</p><h1>Digital editions</h1>
         <a href="/gallery?test=1">Open test gallery</a> &nbsp; <a href="#orders">Order history</a>
-        <p>Set a USD price to offer the uploaded file. Clear the price and save to remove it.</p>"""
-        for i, title in works:
+        <p>Set a USD price to offer the uploaded file. Clear the price and save to remove it.</p>
+        <h2>Print resolution</h2>
+        <p>Maximum uncropped sizes in inches, width × height. Aim for 360 PPI or use 300 PPI for a larger print.
+        These estimates use the download's pixels. Check sharpness separately at full zoom.</p>"""
+        for i, title, filename in works:
+            try:
+                guide = print_guide(*image_size(file_path(filename)))
+            except (HTTPException, OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+                guide = '<strong class="warn">Resolution unavailable. Check the original before listing.</strong>'
             price = f"{prices[i]/100:.2f}" if i in prices else ""
             html += f"""<form id="a{i}" method=post action="/digital/offer/{i}">
             <img loading=lazy width=52 src="/api/gallery-artworks/{i}/image?width=320" alt="">
             <strong>{escape(title)} #{i}</strong><label>$ <input type=number name=price
-            step=.01 min=.50 max=999999.99 value="{price}"></label><button>Save</button></form>"""
+            step=.01 min=.50 max=999999.99 value="{price}"></label><button>Save</button>{guide}</form>"""
         html += '<h2 id="orders">Test orders · UTC</h2>'
         for o in orders:
             status = "Downloaded" if o["downloaded"] else "Paid" if o["paid"] else "Unpaid"

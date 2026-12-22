@@ -13,6 +13,27 @@ from fastapi.testclient import TestClient
 import digital
 
 
+class PrintGuide(unittest.TestCase):
+    def test_native_sizes_and_fit(self):
+        guide = digital.print_guide(4800, 6000)
+        self.assertIn("13.33 × 16.66 in", guide)
+        self.assertIn("16.00 × 20.00 in", guide)
+        self.assertIn("16 × 20</td><td>300</td><td>Meets 300</td><td>Exact fit", guide)
+        self.assertIn("11 × 14</td><td>428</td><td>Preferred</td><td>Crop or border", guide)
+        self.assertIn("Below 300", guide)
+        self.assertIn("20 × 16</td><td>360", digital.print_guide(7200, 5760))
+        self.assertIn("16 × 20</td><td>299", digital.print_guide(4799, 6144))
+
+    def test_rotation_and_dpi_tag(self):
+        with tempfile.TemporaryDirectory() as folder:
+            exif = digital.Image.Exif()
+            exif[274] = 6
+            for ext in ("png", "jpg"):
+                path = Path(folder) / ("sample." + ext)
+                digital.Image.new("RGB", (90, 60)).save(path, dpi=(72,72), exif=exif)
+                self.assertEqual(digital.image_size(path), (60, 90))
+
+
 class Checkout(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -34,7 +55,10 @@ class Checkout(unittest.TestCase):
                          STRIPE_TEST_WEBHOOK_SECRET="whsec_fake",GALLERY_STORE_PASSWORD=auth[1])
         env.start()
         self.addCleanup(env.stop)
-        self.assertEqual(self.c.get("/digital/manage",auth=auth).status_code,200)
+        page = self.c.get("/digital/manage",auth=auth)
+        self.assertEqual(page.status_code,200)
+        self.assertIn("Resolution unavailable",page.text)
+        self.assertEqual(self.other.get("/digital/manage").status_code,401)
         self.assertEqual(self.c.post("/digital/offer/1",auth=auth,headers=self.headers,
                                      data={"price":"9.99"}).status_code,303)
         self.session = dict(id="cs_test_demo",livemode=False,url="https://checkout.stripe.com/test",
