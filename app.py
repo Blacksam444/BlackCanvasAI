@@ -23,12 +23,6 @@ from gallery_publish import ROUTE as GALLERY_PUBLISH_ROUTE, gallery_publish_rout
 from pathlib import Path
 from pydantic import BaseModel
 from PIL import Image, ImageOps
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import landscape, letter
-from reportlab.lib.utils import ImageReader
-from reportlab.pdfgen import canvas
-from spellchecker import SpellChecker
-
 from storage import DATA_DIR, UPLOAD_DIR, backup_data, connect, execute, initialize, rows; from gallery_memory import GALLERY_PREVIEW_LOCK
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -58,6 +52,8 @@ GALLERY_PREVIEW_DIR = DATA_DIR / "gallery-previews"
 GALLERY_PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
 app = FastAPI(title="Black Canvas AI")
 if PUBLIC_GALLERY_ONLY:
+    from digital import store_router
+    app.include_router(store_router(DATA_DIR, UPLOAD_DIR, connect))
     app.include_router(gallery_publish_router(UPLOAD_DIR, connect))
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
@@ -81,13 +77,16 @@ async def protect_public_gallery(request: Request, call_next):
             or (path == GALLERY_PUBLISH_ROUTE and request.method == "POST")
             or (path == "/api/gallery-release-settings" and request.method == "PUT")
         )
-        if not public_route:
+        if not public_route and not path.startswith("/digital/"):
             return JSONResponse(status_code=404, content={"detail": "Not found"})
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if path.startswith("/digital/"):
+        response.headers["Cache-Control"] = "private, no-store"
+        response.headers["Referrer-Policy"] = "no-referrer"
     return response
 
 
@@ -1823,6 +1822,7 @@ def style_update_suggestions(text: str) -> dict[str, list[str]]:
 
 @app.post("/api/spellcheck")
 def spellcheck_text(payload: SpellCheckPayload) -> dict:
+    from spellchecker import SpellChecker
     checker = SpellChecker(distance=1)
     protected = {
         "afronova", "graffitix", "midjourney", "afrofuturist", "afrofuturism",
@@ -2402,6 +2402,10 @@ def artwork_certificate(artwork_id: int) -> FileResponse:
     certificate_dir = DATA_DIR / "certificates"
     certificate_dir.mkdir(parents=True, exist_ok=True)
     certificate_path = certificate_dir / f"{safe_title}-certificate-of-authenticity.pdf"
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import landscape, letter
+    from reportlab.lib.utils import ImageReader
+    from reportlab.pdfgen import canvas
     page_width, page_height = landscape(letter)
     document = canvas.Canvas(str(certificate_path), pagesize=(page_width, page_height))
     document.setTitle(f"Certificate of Authenticity - {artwork['title']}")
@@ -2516,6 +2520,10 @@ def artwork_sale_receipt(artwork_id: int) -> FileResponse:
     receipt_dir.mkdir(parents=True, exist_ok=True)
     receipt_path = receipt_dir / f"{safe_title}-sale-receipt.pdf"
     receipt_number = f"BC-SALE-{artwork_id:05d}-{artwork['sold_date'].replace('-', '')}"
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import landscape, letter
+    from reportlab.lib.utils import ImageReader
+    from reportlab.pdfgen import canvas
     document = canvas.Canvas(str(receipt_path), pagesize=letter)
     page_width, page_height = letter
     document.setTitle(f"Artwork Sale Receipt - {artwork['title']}")
@@ -2657,6 +2665,10 @@ def artwork_gallery_label(artwork_id: int) -> FileResponse:
     label_dir = DATA_DIR / "gallery-labels"
     label_dir.mkdir(parents=True, exist_ok=True)
     label_path = label_dir / f"{safe_title}-gallery-label.pdf"
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import landscape, letter
+    from reportlab.lib.utils import ImageReader
+    from reportlab.pdfgen import canvas
     document = canvas.Canvas(str(label_path), pagesize=letter)
     page_width, page_height = letter
     document.setTitle(f"Gallery Label - {artwork['title']}")

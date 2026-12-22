@@ -1,3 +1,6 @@
+const testPrices = new URLSearchParams(location.search).get('test') === '1'
+  ? fetch('/digital/prices', {cache:'no-store'}).then(r => r.ok ? r.json() : {}).catch(() => ({}))
+  : null;
 const grid = document.getElementById('artGrid');
 const emptyState = document.getElementById('emptyState');
 const count = document.getElementById('collectionCount');
@@ -176,6 +179,23 @@ function showArtwork(id, items = visibleArtwork()) {
   priceRow.hidden = !(Number(item.price) > 0 && ['Ready to list', 'Listed'].includes(item.sale_status));
   document.getElementById('dialogPrice').textContent = Number(item.price) > 0 ? money(item.price) : 'Inquire';
   const shopLink = document.getElementById('dialogShopLink');
+  document.getElementById('testCheckout')?.remove();
+  if (testPrices) {
+    const form = document.createElement('form');
+    form.id = 'testCheckout';
+    form.method = 'post';
+    form.action = '/digital/checkout/' + item.id;
+    shopLink.before(form);
+    testPrices.then(prices => {
+      if (!prices[item.id]) return;
+      const button = document.createElement('button');
+      button.className = 'outline';
+      button.name = 'expected';
+      button.value = prices[item.id];
+      button.textContent = 'Test digital download · $' + (prices[item.id] / 100).toFixed(2);
+      form.append(button);
+    });
+  }
   const exactListing = item.listing_url || '';
   shopLink.href = exactListing || gallerySettings.shop_url || '#';
   shopLink.textContent = exactListing ? 'View this piece in store ↗' : 'Visit the shop ↗';
