@@ -65,15 +65,62 @@ def install_clip(root, movie, still, title, collection):
         return {"id":key, "added":True}
 
 
+def attach_original(folder, source, title, link):
+    from PIL import ImageOps
+    import shutil
+    record = folder/"item.json"
+    info = json.loads(record.read_text(encoding="utf8"))
+    if info.get("art_title"):
+        raise HTTPException(409, "Artwork already paired")
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
+        stage = Path(tmp)
+        with Image.open(source, formats=["JPEG","PNG","WEBP"]) as image:
+            if image.width*image.height > 40000000:
+                raise HTTPException(413)
+            image.thumbnail((1600,1600))
+            ImageOps.exif_transpose(image).convert("RGB").save(stage/"still.jpg",quality=94)
+        info.update(art_title=title,listing_url=link)
+        (stage/"item.json").write_text(json.dumps(info),encoding="utf8")
+        if not (folder/"frame.jpg").exists():
+            shutil.copyfile(folder/"still.jpg",folder/"frame.jpg")
+        (stage/"still.jpg").replace(folder/"still.jpg")
+        (stage/"item.json").replace(record)
+    return info
+
+
 def publish_routes(root):
     router = APIRouter()
 
-    @router.post("/api/motion/publish")
-    async def publish(request: Request):
+    def require_publisher(request):
         token = os.getenv("BLACKCANVAS_GALLERY_ADD_TOKEN","").strip()
         auth = request.headers.get("Authorization","")
         if len(token)<32 or not secrets.compare_digest(auth.encode(),("Bearer "+token).encode()):
             raise HTTPException(403)
+
+    @router.post("/api/motion/{key}/original")
+    async def pair(key: str, request: Request):
+        require_publisher(request)
+        if not re.fullmatch("[0-9a-f]{32}",key) or not (root/key/"item.json").is_file():
+            raise HTTPException(404)
+        length = request.headers.get("content-length","")
+        if not length.isdigit() or not 0<int(length)<=13*1024**2:
+            raise HTTPException(413)
+        async with request.form(max_files=1,max_fields=2) as form:
+            title = str(form.get("title","")).strip()
+            link = str(form.get("listing_url","")).strip()
+            source = form.get("original")
+            if not 0<len(title)<=200 or not hasattr(source,"file"):
+                raise HTTPException(422)
+            if link and not re.fullmatch(r"https://www\.artmajeur\.com/jeffrey-mckay/en/artworks/[0-9]+/[a-z0-9-]+",link):
+                raise HTTPException(422,"Invalid artwork listing")
+            try:
+                return await run_in_threadpool(attach_original,root/key,source.file,title,link)
+            except (Image.UnidentifiedImageError,Image.DecompressionBombError):
+                raise HTTPException(422,"Invalid artwork")
+
+    @router.post("/api/motion/publish")
+    async def publish(request: Request):
+        require_publisher(request)
         length = request.headers.get("content-length","")
         if not length.isdigit() or not 0<int(length)<=265*1024**2:
             raise HTTPException(413)

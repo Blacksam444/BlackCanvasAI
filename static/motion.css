@@ -11,3 +11,5 @@
 #motion button:hover{background:#edc276}
 #motion h3{margin:5px 0;font-size:22px}
 #motion p{margin:12px 0;font-size:15px}
+#motion button[aria-pressed=false]{background:transparent;color:inherit;border:1px solid #998865}
+#motion article a{display:block;width:fit-content;font:600 15px 'DM Sans',sans-serif;color:inherit;text-decoration:underline;text-underline-offset:4px;margin:14px 0}

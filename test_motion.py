@@ -34,3 +34,12 @@ class MotionTests(unittest.TestCase):
         self.assertEqual(client.get(path+"item.json").status_code,404)
         self.assertEqual(client.get(path+"film.mp4",headers={"Range":"bytes=0-3"}).status_code,206)
         self.assertEqual(client.get(path+"still.jpg").status_code,200)
+        pair = path+"original"
+        self.assertEqual(client.post(pair).status_code,403)
+        def attach(link):
+            return client.post(pair,files={"original":files["still"]},data={"title":"Original","listing_url":link},
+                               headers={"Authorization":"Bearer "+token})
+        self.assertEqual(attach("https://example.org/").status_code,422)
+        self.assertEqual(attach("").json()["art_title"],"Original")
+        self.assertEqual(attach("").status_code,409)
+        self.assertEqual(client.get(path+"frame.jpg").status_code,404)

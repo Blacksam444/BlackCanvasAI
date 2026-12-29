@@ -34,17 +34,35 @@
      film.poster=pic.src=path+'still.jpg';
      film.src=path+'film.mp4';
      film.setAttribute('aria-label',item.title);
-     pic.alt=item.title;
+     pic.alt=item.art_title||item.title;
      pic.hidden=true;
      add(card,'small',item.collection);
      add(card,'h3',item.title);
-     const toggle=add(card,'button','View still');
-     toggle.onclick=()=>{
-       film.hidden=!film.hidden;
-       pic.hidden=!film.hidden;
-       toggle.textContent=film.hidden?'Play motion':'View still';
-       if(film.hidden) film.pause(); else film.play().catch(()=>{});
+     const caption=add(card,'p',item.art_title||'');
+     caption.hidden=true;
+     const watch=add(card,'button','Watch Motion Art');
+     const view=add(card,'button',item.art_title?'View Original Artwork':'View still');
+     function showArt(still){
+       film.hidden=still;
+       pic.hidden=!still;
+       caption.hidden=!still||!item.art_title;
+       watch.setAttribute('aria-pressed',String(!still));
+       view.setAttribute('aria-pressed',String(still));
+       if(still) film.pause();
+     }
+     showArt(false);
+     view.onclick=()=>showArt(true);
+     watch.onclick=()=>{
+       showArt(false);
+       film.play().catch(()=>{});
      };
+     if(item.art_title && item.listing_url?.startsWith('https://www.artmajeur.com/jeffrey-mckay/en/artworks/')){
+       const buy=add(card,'a','Collect This Artwork');
+       buy.href=item.listing_url;
+       buy.target='_blank';
+       buy.rel='noopener noreferrer';
+       buy.setAttribute('aria-label','Collect This Artwork · '+item.art_title);
+     }
      observer.observe(film);
      if(form){
        const show=add(card,'button',item.visible?'Hide from local gallery':'Show in local gallery');
