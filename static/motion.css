@@ -1,0 +1,13 @@
+#motion{margin:24px auto;padding:clamp(16px,3vw,36px);border:1px solid #94836b77;border-radius:16px;max-width:1440px;scroll-margin-top:90px}
+#motion[hidden],#motion [hidden],#motion-link[hidden]{display:none!important}
+#motion summary{cursor:pointer;font:bold 20px Manrope,sans-serif}
+#motion form,.motion-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:16px;margin:18px 0}
+#motion label,#motion small{display:block;font:600 13px 'DM Sans',sans-serif;margin:10px 0}
+#motion input{display:block;width:100%;margin-top:8px;border:1px solid #93866a77;padding:10px;border-radius:8px;background:transparent;color:inherit}
+#motion article{min-width:0;max-width:620px}
+#motion video,#motion img{width:100%;height:clamp(260px,46vh,590px);object-fit:contain;background:#161514;border-radius:9px}
+#motion button{font:600 14px 'DM Sans',sans-serif;border-radius:24px;padding:10px 16px;background:#eedcb2;color:#231c13;cursor:pointer;border:0;margin:8px 8px 0 0}
+#motion button:disabled{opacity:.6}
+#motion button:hover{background:#edc276}
+#motion h3{margin:5px 0;font-size:22px}
+#motion p{margin:12px 0;font-size:15px}

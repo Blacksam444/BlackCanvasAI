@@ -52,6 +52,9 @@ GALLERY_PREVIEW_DIR = DATA_DIR / "gallery-previews"
 GALLERY_PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
 app = FastAPI(title="Black Canvas AI")
 if PUBLIC_GALLERY_ONLY:
+    from motion_library import motion_routes, publish_routes
+    app.include_router(motion_routes(DATA_DIR / "motion"))
+    app.include_router(publish_routes(DATA_DIR / "motion"))
     from digital import store_router
     app.include_router(store_router(DATA_DIR, UPLOAD_DIR, connect))
     app.include_router(gallery_publish_router(UPLOAD_DIR, connect))
@@ -70,6 +73,7 @@ async def protect_public_gallery(request: Request, call_next):
             path in {"/gallery", "/artist", "/inquire", "/api/health", "/favicon.ico"}
             or (path == "/api/gallery-settings" and request.method == "GET")
             or path.startswith("/static/")
+            or path == "/api/motion" or path.startswith("/api/motion/")
             or path.startswith("/api/gallery-artworks")
             or path.startswith("/api/inquiry-artwork/")
             or (path == "/api/inquiries" and request.method == "POST")

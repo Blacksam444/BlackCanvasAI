@@ -11,6 +11,8 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Manrope:wght@600;700;800&family=Playfair+Display:ital,wght@0,600;1,600&display=swap" rel="stylesheet">
   <link rel="icon" href="/static/black-canvas-favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/gallery.css?v=9">
+  <link rel="stylesheet" href="/static/motion.css">
+  <script defer src="/static/motion.js"></script>
 </head>
 <body>
   <header class="site-header">
@@ -18,6 +20,7 @@
     <nav aria-label="Gallery navigation">
       <a href="#exhibition">Exhibition</a>
       <a href="#collection">Works</a>
+      <a href="#motion" id="motion-link" hidden>Motion Art</a>
       <a href="/artist">Artist</a>
       <a id="shopNav" href="#collection" hidden>Collect</a>
     </nav>
@@ -56,6 +59,7 @@
       </div>
     </section>
 
+    <section id="motion" hidden><h2>Motion Art</h2><p role="status"></p><div class="motion-grid"></div></section>
     <section class="collection" id="collection">
       <div class="section-top">
         <div><p class="kicker" id="collectionKicker">SELECTED WORKS</p><h2 id="collectionHeading">The gallery wall</h2></div>
