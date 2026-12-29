@@ -25,6 +25,22 @@ def connect() -> sqlite3.Connection:
     return connection
 
 
+def apply_dec29_listings(db):
+    marker = "migration_teepublic_20261229"
+    if db.execute("SELECT 1 FROM studio_settings WHERE key=?", (marker,)).fetchone():
+        return
+    for artwork_id, title, digest, slug in (
+        (435, "Cottage Where the Garden Roars", "16afbc9312916f3569b5dd1ff87f298aaec65df55ebfd26097ac0d2f39fe3d88",
+         "104684094-cottage-where-the-garden-roars-flower-cottage-art"),
+        (437, "Red Street Under a Yellow Moon", "619de276909d59fe6926ed1aa57644ffb8242de39c1cd8db0fb13e760824b214",
+         "104683777-red-street-under-a-yellow-moon-graffiti-city-art"),
+    ):
+        db.execute("UPDATE artworks SET listing_url=? WHERE id=? AND title=? AND image_hash=? "
+                   "AND gallery_visible=1 AND listing_url=''",
+                   (f"https://www.teepublic.com/t-shirt/{slug}?store_id=3844956", artwork_id, title, digest))
+    db.execute("INSERT OR IGNORE INTO studio_settings(key,value) VALUES (?, '1')", (marker,))
+
+
 def initialize() -> None:
     DATA_DIR.mkdir(exist_ok=True)
     UPLOAD_DIR.mkdir(exist_ok=True)
@@ -169,6 +185,8 @@ def initialize() -> None:
             db.execute("ALTER TABLE artworks ADD COLUMN listing_url TEXT NOT NULL DEFAULT ''")
         if "image_hash" not in artwork_columns:
             db.execute("ALTER TABLE artworks ADD COLUMN image_hash TEXT NOT NULL DEFAULT ''")
+        if os.environ.get("BLACKCANVAS_PUBLIC_GALLERY_ONLY", "").lower() in {"1","true","yes","on"}:
+            apply_dec29_listings(db)
         db.execute("UPDATE prompts SET source = 'chatgpt', reviewed = 0 WHERE category = 'ChatGPT Import' AND source = 'manual'")
         db.execute("UPDATE prompts SET source = 'drive', reviewed = 0 WHERE category = 'Imported' AND source = 'manual'")
         if db.execute("SELECT COUNT(*) FROM prompts").fetchone()[0] == 0:
