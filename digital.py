@@ -175,7 +175,7 @@ def store_router(data, uploads, connect):
             step=.01 min=.50 max=999999.99 value="{price}"></label><button>Save</button>{guide}</form>"""
         html += '<h2 id="orders">Test orders · UTC</h2>'
         for o in orders:
-            status = "Downloaded" if o["downloaded"] else "Paid" if o["paid"] else "Unpaid"
+            status = "Download requested" if o["downloaded"] else "Paid" if o["paid"] else "Unpaid"
             html += (f'<p>{o["date"]} · {escape(o["title"])} · ${o["cents"]/100:.2f} · {status}'
                      f'<br><small>{escape(o["payment"] or o["id"])}</small></p>')
         response = HTMLResponse(html)
@@ -285,10 +285,21 @@ def store_router(data, uploads, connect):
         o = lookup(request,oid)
         if not o["paid"]:
             return HTMLResponse("Payment pending. Refresh to check again.",202)
-        return HTMLResponse(f"""<title>Celestial Hue</title><h1>Test payment verified</h1>
-          <p>{escape(o["title"])}</p><a href="/digital/file/{oid}">Download artwork</a>
-          <p>Use this browser within 24 hours of signing in.</p><a href="/gallery">Gallery</a>
-          <script>location.replace('/digital/file/{oid}')</script>""")
+        require(time.time()-o["paid"] < 86400, 410)
+        return HTMLResponse(f"""<!doctype html><html lang="en"><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Download artwork | Celestial Hue</title>
+          <style>body{{max-width:34rem;margin:10vh auto;padding:1.5rem;background:#faf6ef;
+          color:#201c16;font:1rem/1.55 system-ui}}h1{{font:2.1rem Georgia}}
+          a{{color:inherit}}a[download]{{display:inline-block;background:#231e18;color:white;
+          padding:1rem 1.5rem;border-radius:.35rem;text-decoration:none;font-weight:bold}}</style>
+          <main>CELESTIAL HUE &middot; TEST PAYMENT VERIFIED
+          <h1>{escape(o["title"])}</h1>
+          <a download href="/digital/file/{oid}">Download artwork</a>
+          <p>If the file does not appear in Downloads, check your browser's download panel.
+          You can retry here during this test session without paying again.</p>
+          <a href="/gallery?test=1">Return to gallery</a></main></html>""",
+          headers={"Cache-Control":"private, no-store","Referrer-Policy":"no-referrer"})
 
     @router.get("/file/{oid}")
     def download(request: Request, oid: str):
@@ -299,6 +310,8 @@ def store_router(data, uploads, connect):
         with shop() as db:
             db.execute("UPDATE orders SET downloaded=coalesce(downloaded,?) WHERE id=?", (int(time.time()),oid))
         name = f'Celestial-Hue-{o["art"]}{Path(o["file"]).suffix}'
-        return Response(content,media_type="application/octet-stream",headers={
+        mime = {".jpg":"image/jpeg", ".jpeg":"image/jpeg", ".png":"image/png",
+                ".webp":"image/webp"}[Path(name).suffix.lower()]
+        return Response(content,media_type=mime,headers={
             "Content-Disposition":f'attachment; filename="{name}"',"Cache-Control":"private, no-store"})
     return router
