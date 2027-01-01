@@ -294,6 +294,15 @@ fetch('/api/gallery-artworks').then((response) => response.ok ? response.json() 
   setFeatured(dailySpotlight(visibleArtwork()));
   document.getElementById('totalWorks').textContent = `${artwork.length} ${artwork.length === 1 ? 'work' : 'works'} from the studio archive`;
   render();
+  const requested = new URLSearchParams(location.search).get('artwork');
+  if (!galleryEditorRequested && requested && /^[1-9][0-9]*$/.test(requested)) {
+    showArtwork(requested, artwork);
+    dialog.addEventListener('close', () => {
+      const url = new URL(location.href);
+      url.searchParams.delete('artwork');
+      history.replaceState(history.state, '', url);
+    }, {once:true});
+  }
 }).catch(() => { count.textContent = 'Artwork will appear here'; emptyState.hidden = false; });
 
 // A public gallery can discourage easy downloading, but screenshots can never be fully prevented by a website.
