@@ -1,6 +1,7 @@
 const testPrices = new URLSearchParams(location.search).get('test') === '1'
   ? fetch('/digital/prices', {cache:'no-store'}).then(r => r.ok ? r.json() : {}).catch(() => ({}))
-  : null;
+  : fetch('/digital/live/offer', {cache:'no-store'}).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+const sandbox = new URLSearchParams(location.search).get('test') === '1';
 const grid = document.getElementById('artGrid');
 const emptyState = document.getElementById('emptyState');
 const count = document.getElementById('collectionCount');
@@ -184,15 +185,29 @@ function showArtwork(id, items = visibleArtwork()) {
     const form = document.createElement('form');
     form.id = 'testCheckout';
     form.method = 'post';
-    form.action = '/digital/checkout/' + item.id;
+    form.action = (sandbox ? '/digital/checkout/' : '/digital/live/checkout/') + item.id;
     shopLink.before(form);
     testPrices.then(prices => {
+      if (!form.isConnected) return;
+      if (!sandbox && Number(item.id) === 443 && prices.receipt) {
+        const receipt = document.createElement('a');
+        receipt.href = prices.receipt;
+        receipt.className = 'outline';
+        receipt.textContent = 'Download your purchase';
+        form.append(receipt);
+        return;
+      }
       if (!prices[item.id]) return;
+      if (!sandbox) {
+        const terms = document.createElement('p');
+        terms.textContent = 'Personal-use JPEG · Download in this browser within 24 hours of payment.';
+        form.append(terms);
+      }
       const button = document.createElement('button');
       button.className = 'outline';
       button.name = 'expected';
       button.value = prices[item.id];
-      button.textContent = 'Test digital download · $' + (prices[item.id] / 100).toFixed(2);
+      button.textContent = (sandbox ? 'Test digital download · $' : 'Buy digital download · $') + (prices[item.id] / 100).toFixed(2);
       form.append(button);
     });
   }

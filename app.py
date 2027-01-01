@@ -55,6 +55,8 @@ if PUBLIC_GALLERY_ONLY:
     from motion_library import motion_routes, publish_routes
     app.include_router(motion_routes(DATA_DIR / "motion"))
     app.include_router(publish_routes(DATA_DIR / "motion"))
+    from live_edition import live_router
+    app.include_router(live_router(DATA_DIR, UPLOAD_DIR, connect))
     from digital import store_router
     app.include_router(store_router(DATA_DIR, UPLOAD_DIR, connect))
     app.include_router(gallery_publish_router(UPLOAD_DIR, connect))

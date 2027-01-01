@@ -38,7 +38,11 @@ def settings():
 
 
 def stripe(order, fields=None):
-    headers = {"Authorization": "Bearer " + settings()[0]}
+    return stripe_request(settings()[0], order, fields)
+
+
+def stripe_request(key, order, fields=None):
+    headers = {"Authorization": "Bearer " + key}
     try:
         if fields:
             headers["Idempotency-Key"] = order
