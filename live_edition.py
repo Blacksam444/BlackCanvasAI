@@ -142,7 +142,7 @@ def live_router(data, uploads, connect):
             require(previous["status"] == "expired", 409)
             return HTMLResponse("Checkout expired. Please reopen the gallery after 24 hours.",410)
         session = stripe_request(key(), oid, {
-            "mode":"payment", "payment_method_types[0]":"card", "client_reference_id":oid,
+            "mode":"payment", "allowed_payment_method_types[0]":"card", "client_reference_id":oid,
             "line_items[0][quantity]":"1", "line_items[0][price_data][currency]":"usd",
             "line_items[0][price_data][unit_amount]":str(PRICE),
             "line_items[0][price_data][product_data][name]":TITLE + " - Digital download",

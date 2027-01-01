@@ -51,6 +51,8 @@ class Edition(unittest.TestCase):
         self.assertEqual(self.buy().status_code,303)
         fields = self.remote.call_args.args[2]
         self.assertEqual(fields["line_items[0][price_data][unit_amount]"],"1200")
+        self.assertEqual(fields["allowed_payment_method_types[0]"], "card")
+        self.assertNotIn("payment_method_types[0]", fields)
         oid = fields["client_reference_id"]
         self.s["client_reference_id"] = oid
         self.receipt = self.base+"/receipt/"+oid
